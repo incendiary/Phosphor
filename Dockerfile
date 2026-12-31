@@ -9,7 +9,7 @@
 # predates GCC 10's -fno-common default and fails to link on GCC 13
 # (Ubuntu 24.04). The builder uses Ubuntu 20.04 (GCC 9, -fcommon by
 # default) to compile the binary; the runtime image stays on 24.04.
-FROM ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214 AS suite3270builder
+FROM ubuntu:20.10@sha256:a7b08558af07bcccca994b01e1c84f1d14a2156e0099fcf7fcf73f52d082791e AS suite3270builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 

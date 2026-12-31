@@ -25,13 +25,13 @@ classifiers = [
     "Topic :: Security",
 ]
 dependencies = [
-    "pika>=1.4.0",
+    "pika>=1.5.2",
     "openpyxl",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "ruff==0.17.3",
+    "ruff==0.17.8",
     "pre-commit",
 ]
 
