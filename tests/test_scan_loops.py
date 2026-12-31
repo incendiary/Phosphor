@@ -1,0 +1,174 @@
+import sqlite3
+import unittest
+from unittest.mock import MagicMock, patch
+
+from inc import mq_includes
+from py3270 import EmulatorBase, WaitError
+from tests.test_phosphor import make_args, make_mainframe
+
+SIGNATURE = {"string": "Signed Off", "type": "app_auth", "xpos": "1", "ypos": "1"}
+UNUSABLE = [b"", b"   ", b"ab\nQuit", b"\xff\xfe"]
+
+
+class QueueDrained(Exception):
+    pass
+
+
+def queue_of(bodies):
+    """A broker connection whose queue holds the given entries."""
+    entries = iter(enumerate(bodies, 1))
+
+    def consume(_name):
+        for tag, body in entries:
+            yield MagicMock(delivery_tag=tag), None, body
+            return
+        raise QueueDrained
+
+    connection = MagicMock()
+    connection.channel.return_value.consume.side_effect = consume
+    return connection
+
+
+class LoopTest(unittest.TestCase):
+    def setUp(self):
+        self.mf = make_mainframe()
+        self.mf.sleep = 0
+        self.mf.em = MagicMock()
+        self.mf.db = MagicMock()
+        self.mf.save_screen_specific = MagicMock()
+        self.mf.environment = {"name": "env1", "default": "true"}
+        self.mf.username_field_location_dict = {"xpos": "1", "ypos": "1"}
+        self.mf.username_responses_list_dict = [
+            dict(SIGNATURE, type="user_valid", string="Known")
+        ]
+        self.mf.em.string_get.return_value = "Known"
+        self.mf.em.string_found.return_value = True
+        self.mf.em.screen_get.return_value = ["text"]
+
+    def run_loop(self, module, bodies, call):
+        connection = queue_of(bodies)
+        with patch(module + ".mq_connect", return_value=connection):
+            with patch("time.sleep"):
+                with self.assertRaises(QueueDrained):
+                    call()
+        return connection.channel.return_value
+
+    def apps(self, bodies):
+        return self.run_loop(
+            "inc.app_mixin",
+            bodies,
+            lambda: self.mf.check_application([SIGNATURE]),
+        )
+
+    def cics(self, bodies):
+        self.mf.cics_list_dict = [
+            dict(SIGNATURE, type="cics_auth", eypos="1", expos="1")
+        ]
+        self.mf.em.string_get.return_value = "abcd"
+        return self.run_loop("inc.cics_mixin", bodies, self.mf.check_cics_transactions)
+
+    def users(self, bodies):
+        return self.run_loop("inc.auth_mixin", bodies, self.mf.check_login)
+
+    def responses(self):
+        return [c.args[3] for c in self.mf.db.record.call_args_list]
+
+    def published(self, channel):
+        return [c.kwargs["body"] for c in channel.basic_publish.call_args_list]
+
+    def test_bad_app_code_is_skipped_and_the_scan_continues(self):
+        self.mf.set_bad_app_codes(["BAD"])
+        channel = self.apps([b"bad", b"abc"])
+        self.assertEqual(self.responses(), ["app_skipped", "app_auth"])
+        self.assertEqual(self.published(channel), ["abc"])
+        self.assertEqual(channel.basic_ack.call_count, 2)
+        self.mf.em.send_string.assert_called_once_with("abc")
+
+    def test_unusable_app_entries_are_recorded_and_skipped(self):
+        channel = self.apps(UNUSABLE + [b"a", b"abc"])
+        self.assertEqual(self.responses(), ["app_invalid"] * 5 + ["app_auth"])
+        self.assertEqual(self.published(channel), ["abc"])
+        self.assertEqual(channel.basic_ack.call_count, 6)
+
+    def test_unusable_cics_entries_are_recorded_and_skipped(self):
+        channel = self.cics(UNUSABLE + [b"a", b"abcd"])
+        self.assertEqual(self.responses(), ["cics_invalid"] * 5 + ["cics_auth"])
+        self.assertEqual(self.published(channel), ["abcd"])
+
+    def test_unusable_user_entries_are_recorded_and_skipped(self):
+        channel = self.users(UNUSABLE + [b"a"])
+        self.assertEqual(self.responses(), ["user_invalid_entry"] * 4 + ["user_valid"])
+        self.assertEqual(channel.basic_ack.call_count, 5)
+
+    def test_listed_cics_transaction_is_never_typed(self):
+        channel = self.cics([b"aorq", b"abcd"])
+        self.assertEqual(self.responses(), ["cics_skipped", "cics_auth"])
+        self.assertEqual(self.published(channel), ["abcd"])
+        self.mf.em.send_string.assert_called_once_with("abcd")
+
+    def test_blank_screen_is_recorded_as_unknown(self):
+        self.mf.em.screen_get.side_effect = WaitError("screen stayed blank")
+        connection = queue_of([b"abc"])
+        with patch("inc.app_mixin.mq_connect", return_value=connection):
+            with patch("time.sleep"):
+                self.mf.check_application([SIGNATURE])
+        self.assertEqual(self.responses(), ["app_unknown"])
+        connection.channel.return_value.basic_ack.assert_called_once()
+
+    def test_entry_stays_queued_if_the_result_cannot_be_stored(self):
+        self.mf.db.record.side_effect = sqlite3.OperationalError("disk full")
+        for name, call in (("app", self.apps), ("cics", self.cics)):
+            with self.subTest(name):
+                self.assert_not_acknowledged(call, b"abcd")
+        with self.subTest("user"):
+            self.assert_not_acknowledged(self.users, b"abcd")
+
+    def assert_not_acknowledged(self, call, body):
+        connections = []
+        real = queue_of
+
+        def remember(bodies):
+            connections.append(real(bodies))
+            return connections[-1]
+
+        with patch(__name__ + ".queue_of", remember):
+            with self.assertRaises(sqlite3.OperationalError):
+                call([body])
+        connections[-1].channel.return_value.basic_ack.assert_not_called()
+
+
+class TestSignatureCase(unittest.TestCase):
+    def test_signature_matches_whatever_the_capitals(self):
+        mf = make_mainframe()
+        mf.em = EmulatorBase(_sp=MagicMock())
+        mf.em.string_get = MagicMock(return_value="SIGNED OFF")
+        mf.application_list_dict = [SIGNATURE]
+        mf.look_for_app_code()
+        self.assertEqual(mf.application_response, "app_auth")
+
+
+class TestBlankScreen(unittest.TestCase):
+    def test_gives_up_instead_of_recursing(self):
+        em = EmulatorBase(_sp=MagicMock())
+        em.exec_command = MagicMock(return_value=MagicMock(data=["   "]))
+        with patch("time.sleep"):
+            with self.assertRaises(WaitError):
+                em.screen_get()
+
+
+class TestPopulate(unittest.TestCase):
+    def test_listed_cics_transactions_are_not_queued(self):
+        args = make_args(populate_cics=True)
+        queued = set()
+        with patch("inc.mq_includes.mq_connect"):
+            with patch(
+                "inc.mq_includes.mq_basic_publish",
+                lambda _channel, _key, body: queued.add(body.upper()),
+            ):
+                mq_includes.populate_mq(args)
+        self.assertIn("ABCD", queued)
+        self.assertEqual(queued & set(mq_includes.cicsexceptions), set())
+
+
+if __name__ == "__main__":
+    unittest.main()

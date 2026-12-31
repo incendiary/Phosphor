@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=82.0.1", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phosphor"
+version = "4.0.0"
+description = "Mainframe TN3270 security assessment automation tool for CICS-based z/OS environments"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+requires-python = ">=3.10"
+authors = [{ name = "incendiary", email = "incendiary@users.noreply.github.com" }]
+keywords = ["mainframe", "security", "penetration-testing", "cics", "tn3270", "z/OS"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+]
+dependencies = [
+    "pika>=1.4.0",
+    "openpyxl",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff==0.17.3",
+    "pre-commit",
+]
+
+[project.scripts]
+phosphor = "phosphor:main"
+
+[project.urls]
+Homepage = "https://github.com/incendiary/Phosphor"
+"Bug Tracker" = "https://github.com/incendiary/Phosphor/issues"
+
+[tool.setuptools]
+py-modules = ["phosphor"]
+
+[tool.setuptools.packages.find]
+include = ["inc*", "py3270*"]
+
+[tool.setuptools.package-data]
+"*" = ["default.xml"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes and import order. Chosen explicitly so that a Ruff
+# upgrade does not change which rules the build enforces.
+select = ["E", "F", "W", "I"]
+
+[tool.ruff.format]
+exclude = ["*.md"]  # Ruff also formats Python code blocks in Markdown
+

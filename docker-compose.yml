@@ -1,0 +1,45 @@
+services:
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    hostname: phosphor-mq
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - rabbitmq_log:/var/log/rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${PHOSPHOR_MQ_USER:?set PHOSPHOR_MQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${PHOSPHOR_MQ_PASSWORD:?set PHOSPHOR_MQ_PASSWORD}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  phosphor:
+    build: .
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      # Mount config so you can tune it per engagement without rebuilding
+      - ./default.xml:/app/default.xml
+      - ./output/app:/app/app
+      - ./output/cics:/app/cics
+      - ./output/login:/app/login
+      - ./output/dept:/app/dept
+      - ./output/results:/app/results
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PHOSPHOR_MQ_USER
+      - PHOSPHOR_MQ_PASSWORD
+      - PHOSPHOR_PASSWORD
+      - PHOSPHOR_APP_PASSWORD
+    # Run a command (see the README):
+    #   docker compose run --rm phosphor -t <host>:<port> -u <user> -mq rabbitmq -app True
+
+volumes:
+  rabbitmq_data:
+  rabbitmq_log:
