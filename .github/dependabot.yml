@@ -33,3 +33,6 @@ updates:
       # Major versions are updated by hand, so that one cannot block the rest.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # The build stage needs Ubuntu 20.04; interim releases such as 20.10 are end of life.
+      - dependency-name: "ubuntu"
+        update-types: ["version-update:semver-minor"]
