@@ -49,7 +49,7 @@ class TestOneLintAndSecretTool(unittest.TestCase):
             for old in ("flake8", "isort", "detect-secrets", "detect_secrets"):
                 self.assertNotIn(old, text, name)
         self.assertIn("ruff check", self.read(".github/workflows/ci.yml"))
-        self.assertIn("gitleaks", self.read(".github/workflows/secret-scan.yml"))
+        self.assertIn("gitleaks", self.read(".github/workflows/ci.yml"))
 
     def test_development_dependencies_are_listed_once(self):
         self.assertFalse((ROOT / "requirements-dev.txt").exists())
