@@ -9,7 +9,7 @@
 # predates GCC 10's -fno-common default and fails to link on GCC 13
 # (Ubuntu 24.04). The builder uses Ubuntu 20.04 (GCC 9, -fcommon by
 # default) to compile the binary; the runtime image stays on 24.04.
-FROM ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214 AS suite3270builder
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS suite3270builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -51,7 +51,7 @@ RUN patch -p1 < suite3270-full.patch \
 # ============================================================
 # Stage 2: Phosphor runtime image
 # ============================================================
-FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 LABEL org.opencontainers.image.title="Phosphor"
 LABEL org.opencontainers.image.description="Mainframe TN3270 security assessment tool"
