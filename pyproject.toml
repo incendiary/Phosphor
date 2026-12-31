@@ -25,7 +25,7 @@ classifiers = [
     "Topic :: Security",
 ]
 dependencies = [
-    "pika>=1.4.0",
+    "pika>=1.5.2",
     "openpyxl",
 ]
 
