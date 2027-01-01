@@ -16,8 +16,8 @@
   the number of results.
 - `-dept` and `-ct` keep what they collected when a screen stays blank, and exit
   non-zero.
-- Surrounding spaces no longer get a code past the dangerous or bad
-  transaction lists.
+- Surrounding spaces, or text after the code, no longer get a code past the
+  dangerous or bad transaction lists.
 - `-app` and `-ba` stop when they see the sign-on screen, leaving the code
   queued. This needs an `app_signon` `<application>` block in the config.
 

@@ -41,7 +41,8 @@ class CicsMixin:
         self.em.send_enter()
 
     def assess_cics_screen(self):
-        if self.cics_region.strip().upper() in cicsexceptions:
+        # CICS takes the first four characters as the transaction; the rest is its data.
+        if self.cics_region.strip()[:4].upper() in cicsexceptions:
             self.cics_response = "cics_skipped"
             return
 

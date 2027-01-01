@@ -74,7 +74,8 @@ class AppMixin:
         self.mq_queue = None
 
         bad_codes = [str(c).strip().lower() for c in self.bad_app_codes]
-        if self.app_code.strip().lower() in bad_codes:
+        code = self.app_code.strip().lower()
+        if code in bad_codes or code.partition(" ")[0] in bad_codes:
             self.application_response = "app_skipped"
             return
 
