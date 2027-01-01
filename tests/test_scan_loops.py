@@ -106,6 +106,15 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(self.published(channel), ["abcd"])
         self.mf.em.send_string.assert_called_once_with("abcd")
 
+    def test_spaces_do_not_get_a_listed_transaction_typed(self):
+        self.mf.set_bad_app_codes(["BAD "])
+        self.apps([b"bad  ", b" bad"])
+        self.assertEqual(self.responses(), ["app_skipped", "app_skipped"])
+        self.mf.db.record.reset_mock()
+        self.cics([b"aorq ", b" AORQ"])
+        self.assertEqual(self.responses(), ["cics_skipped", "cics_skipped"])
+        self.mf.em.send_string.assert_not_called()
+
     def test_blank_screen_is_recorded_as_unknown(self):
         self.mf.em.screen_get.side_effect = WaitError("screen stayed blank")
         connection = queue_of([b"abc"])
