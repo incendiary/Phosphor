@@ -101,7 +101,10 @@ not carry `default.xml`: pass your config with `-cfg <path>`.
 Phosphor is driven by an XML config file (`default.xml`, or `-cfg`). It defines
 the strings that classify each screen, the screen positions it types into, the
 environments, and the accounts used by `-bac`, `-x` and `-chg`. Every value
-shipped is a placeholder: tune them for your target.
+shipped is a placeholder: tune them for your target. A mode that logs in or
+changes passwords stops before connecting unless `<screen_input>` gives every
+position it types at, so a config written for an earlier version needs that
+block adding.
 
 ---
 

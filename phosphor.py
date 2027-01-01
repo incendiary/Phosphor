@@ -70,6 +70,20 @@ _SCREEN_INPUT_DEFAULTS = {
     "dept_code_xpos": 10,
 }
 
+_LOGIN_KEYS = ("vtam_password_tabs", "app_password_tabs")
+_CESN_KEYS = tuple(k for k in _SCREEN_INPUT_DEFAULTS if k.startswith("cesn_"))
+# The <screen_input> values each mode types with. A config must give them all:
+# a placeholder position could type a password into the wrong field.
+_SCREEN_INPUT_NEEDED = {
+    "logmein": _LOGIN_KEYS,
+    "check_app": _LOGIN_KEYS,
+    "bulk_auth": _LOGIN_KEYS,
+    "check_cics": _LOGIN_KEYS + _CESN_KEYS,
+    "cemt_trans": _LOGIN_KEYS + _CESN_KEYS,
+    "department": _LOGIN_KEYS + ("dept_code_ypos", "dept_code_xpos"),
+    "changepass": tuple(k for k in _SCREEN_INPUT_DEFAULTS if k.startswith("reset_")),
+}
+
 
 class _ColourFormatter(logging.Formatter):
     def format(self, record):
@@ -509,6 +523,20 @@ def main():
     needs_environment = args.check_app or args.bulk_auth or args.env_switch
     if needs_environment and not _choose_environment(env_list_dict, args.env_switch):
         sys.exit("[!] No matching <environment> in %s" % args.config)
+
+    given = screen_input_list[0] if screen_input_list else {}
+    missing = [
+        key
+        for mode, keys in _SCREEN_INPUT_NEEDED.items()
+        if getattr(args, mode)
+        for key in keys
+        if not (given.get(key) or "").strip().isdigit()
+    ]
+    if missing:
+        sys.exit(
+            "[!] %s needs these numbers in <screen_input> (see default.xml): %s"
+            % (args.config, ", ".join(dict.fromkeys(missing)))
+        )
 
     _run_target(
         args.target,
