@@ -5,7 +5,15 @@
         APPLICATION RESPONSE SIGNATURES
         Define the strings Phosphor looks for to classify each screen response.
         Add one <application> block per response type you want to track.
+        Give the app_signon block a string from your sign-on screen: if a scan
+        lands there, Phosphor stops, keeps the code queued and exits non-zero.
     -->
+    <application>
+        <string>EXAMPLE SIGN-ON SCREEN</string>
+        <type>app_signon</type>
+        <xpos>1</xpos>
+        <ypos>1</ypos>
+    </application>
     <application>
         <string>EXAMPLE001 UNKNOWN APPLICATION CODE</string>
         <type>app_error</type>

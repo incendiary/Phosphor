@@ -151,6 +151,12 @@ python phosphor.py -t <host>:<port> -u <user> -ct True
 python phosphor.py -t <host>:<port> -u <user> -l True
 ```
 
+`-app` and `-ba` recognise a session that has dropped to sign-on only if the
+config has an `<application>` of type `app_signon` with a string from that
+screen. They then stop, leave the code queued and exit non-zero. If the same code
+does this on every run, first check that the login works. If it does, the code
+ends the session itself: add it as a `<bad_app_code>`.
+
 `-l True` logs in and leaves the session open, and needs `x3270`. Add `-e True`
 to use the first non-default environment, and `-s <seconds>` for slow systems.
 

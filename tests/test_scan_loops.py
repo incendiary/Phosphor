@@ -115,6 +115,21 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(self.responses(), ["cics_skipped", "cics_skipped"])
         self.mf.em.send_string.assert_not_called()
 
+    def test_sign_on_screen_stops_the_scan_and_keeps_the_entry(self):
+        # Listed last, and the screen also matches an earlier signature.
+        signon = dict(SIGNATURE, type="app_signon")
+        connection = queue_of([b"abc", b"def"])
+        with patch("inc.app_mixin.mq_connect", return_value=connection):
+            with patch("time.sleep"), self.assertLogs("inc.app_mixin", "ERROR") as log:
+                with self.assertRaises(SystemExit) as caught:
+                    self.mf.check_application([SIGNATURE, signon])
+        self.assertEqual(caught.exception.code, 1)
+        self.assertIn("Sign-on screen", log.output[0])
+        self.mf.db.record.assert_not_called()
+        channel = connection.channel.return_value
+        channel.basic_publish.assert_not_called()
+        channel.basic_ack.assert_not_called()
+
     def test_blank_screen_is_recorded_as_unknown(self):
         self.mf.em.screen_get.side_effect = WaitError("screen stayed blank")
         connection = queue_of([b"abc"])
