@@ -115,6 +115,15 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(self.responses(), ["cics_skipped", "cics_skipped"])
         self.mf.em.send_string.assert_not_called()
 
+    def test_text_after_a_listed_transaction_does_not_get_it_typed(self):
+        self.mf.set_bad_app_codes(["BAD"])
+        self.apps([b"bad x"])
+        self.assertEqual(self.responses(), ["app_skipped"])
+        self.mf.db.record.reset_mock()
+        self.cics([b"AORQ X", b"aorqx", b"aorq,x"])
+        self.assertEqual(self.responses(), ["cics_skipped"] * 3)
+        self.mf.em.send_string.assert_not_called()
+
     def test_sign_on_screen_stops_the_scan_and_keeps_the_entry(self):
         # Listed last, and the screen also matches an earlier signature.
         signon = dict(SIGNATURE, type="app_signon")
