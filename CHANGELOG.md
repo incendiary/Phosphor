@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.0.1
+
+### Changed behaviour
+
+- A mode that logs in or changes passwords now stops before connecting unless
+  `<screen_input>` in the config gives every position it types at. A 3.x config
+  has no such block and was silently given placeholder positions, so `-chg`
+  could type passwords in the wrong place. Copy the block from `default.xml` and
+  tune it.
+
+### Fixes
+
+- `-x` finishes on large queues: export time no longer grows with the square of
+  the number of results.
+- `-dept` and `-ct` keep what they collected when a screen stays blank, and exit
+  non-zero.
+- Surrounding spaces no longer get a code past the dangerous or bad
+  transaction lists.
+- `-app` and `-ba` stop when they see the sign-on screen, leaving the code
+  queued. This needs an `app_signon` `<application>` block in the config.
+
 ## 4.0.0
 
 ### Breaking changes

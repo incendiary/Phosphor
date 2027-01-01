@@ -41,7 +41,7 @@ class CicsMixin:
         self.em.send_enter()
 
     def assess_cics_screen(self):
-        if self.cics_region.upper() in cicsexceptions:
+        if self.cics_region.strip().upper() in cicsexceptions:
             self.cics_response = "cics_skipped"
             return
 

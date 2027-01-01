@@ -101,7 +101,10 @@ not carry `default.xml`: pass your config with `-cfg <path>`.
 Phosphor is driven by an XML config file (`default.xml`, or `-cfg`). It defines
 the strings that classify each screen, the screen positions it types into, the
 environments, and the accounts used by `-bac`, `-x` and `-chg`. Every value
-shipped is a placeholder: tune them for your target.
+shipped is a placeholder: tune them for your target. A mode that logs in or
+changes passwords stops before connecting unless `<screen_input>` gives every
+position it types at, so a config written for an earlier version needs that
+block adding.
 
 ---
 
@@ -147,6 +150,12 @@ python phosphor.py -t <host>:<port> -u <user> -dept True
 python phosphor.py -t <host>:<port> -u <user> -ct True
 python phosphor.py -t <host>:<port> -u <user> -l True
 ```
+
+`-app` and `-ba` recognise a session that has dropped to sign-on only if the
+config has an `<application>` of type `app_signon` with a string from that
+screen. They then stop, leave the code queued and exit non-zero. If the same code
+does this on every run, first check that the login works. If it does, the code
+ends the session itself: add it as a `<bad_app_code>`.
 
 `-l True` logs in and leaves the session open, and needs `x3270`. Add `-e True`
 to use the first non-default environment, and `-s <seconds>` for slow systems.

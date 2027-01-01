@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import phosphor
+from py3270 import WaitError
 from tests.test_phosphor import make_args, make_mainframe
 
 ENVIRONMENTS = [
@@ -66,6 +67,43 @@ class TestCemtScrape(unittest.TestCase):
         mf.find_cemt_transactions_on_screen()
         mf.find_cemt_transactions_on_screen()
         self.assertEqual(mf.transaction_codes, ["rTaa", "CE@1", "T#$r"])
+
+
+class TestSlowScreens(unittest.TestCase):
+    """A screen that stays blank must not lose what was already collected."""
+
+    def setUp(self):
+        self.mf = make_mainframe()
+        self.mf.em = MagicMock()
+        self.mf.db = MagicMock()
+        self.mf.save_screen_specific = MagicMock()
+
+    def stops_and_records(self, call, *expected):
+        with self.assertRaises(SystemExit) as caught:
+            call()
+        self.assertEqual(caught.exception.code, 1)
+        self.assertEqual(
+            [c.args[1:3] for c in self.mf.db.record.call_args_list], list(expected)
+        )
+
+    def test_department_results_are_kept(self):
+        screen = [" " * 80] * 24
+        screen[1] = " " * 10 + "EXAMPLE DEPT".ljust(70)
+        # Code "aa": not-found check, user details, end-of-data check. Then blank.
+        self.mf.em.screen_get.side_effect = [
+            screen,
+            screen,
+            ["NO MORE DATA"],
+            WaitError("screen stayed blank"),
+        ]
+        self.stops_and_records(self.mf.get_department, ("department", "EXAMPLE DEPT"))
+
+    def test_cemt_results_are_kept(self):
+        self.mf.em.screen_get.side_effect = [
+            ["Tra(AB01)"],
+            WaitError("screen stayed blank"),
+        ]
+        self.stops_and_records(self.mf.get_cemt_transactions, ("cemt", "AB01"))
 
 
 if __name__ == "__main__":

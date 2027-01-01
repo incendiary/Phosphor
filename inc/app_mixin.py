@@ -73,7 +73,8 @@ class AppMixin:
         self.application_response = None
         self.mq_queue = None
 
-        if self.app_code.lower() in [str(c).lower() for c in self.bad_app_codes]:
+        bad_codes = [str(c).strip().lower() for c in self.bad_app_codes]
+        if self.app_code.strip().lower() in bad_codes:
             self.application_response = "app_skipped"
             return
 
@@ -104,7 +105,15 @@ class AppMixin:
         self.save_screen_specific("%s/%s.html" % (self.path_to_folder, self.app_code))
 
     def check_application(self, application_list_dict):
-        self.application_list_dict = application_list_dict
+        # The sign-on signature is checked first: nothing else may claim that screen.
+        self.application_list_dict = sorted(
+            application_list_dict, key=lambda d: d["type"] != "app_signon"
+        )
+        if not any(d["type"] == "app_signon" for d in application_list_dict):
+            logger.warning(
+                "No app_signon <application> in the config: a session dropped to "
+                "sign-on will not be recognised"
+            )
 
         self.app_continue = True
         connection = mq_connect(self.args.mq)
@@ -137,6 +146,17 @@ class AppMixin:
                 else:
                     logger.warning("Skipping unusable entry: %r", self.app_code)
                     self.application_response = "app_invalid"
+
+                # The code was not tested, so leave it queued and record nothing.
+                if self.application_response == "app_signon":
+                    logger.error(
+                        "Sign-on screen seen after %r: the session has dropped. "
+                        "Stopping with the code still queued. If it does this again, "
+                        "check the login, then add it to <bad_app_code>.",
+                        self.app_code,
+                    )
+                    self.terminate()
+                    sys.exit(1)
 
                 logger.debug(
                     "\tresponse: %s\tcode:%r", self.application_response, self.app_code
