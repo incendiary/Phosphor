@@ -3,6 +3,8 @@ import re
 import sys
 import time
 
+from py3270 import WaitError
+
 logger = logging.getLogger(__name__)
 
 
@@ -17,6 +19,16 @@ class CemtMixin:
                     self.transaction_codes.append(code)
 
     def get_cemt_transactions(self):
+        try:
+            self._scrape_cemt_transactions()
+        except WaitError:
+            logger.error("Screen stayed blank: stopping, keeping what was found")
+            sys.exit(1)
+        finally:
+            # Whatever ends the scrape, record what it collected.
+            self._record_cemt_transactions()
+
+    def _scrape_cemt_transactions(self):
         self.em.send_clear()
         self.em.send_string("cemt")
         self.em.send_enter()
@@ -36,14 +48,16 @@ class CemtMixin:
         else:
             if len(self.transaction_codes) > 0:
                 self.find_cemt_transactions_on_screen()
-                chunks = [
-                    self.transaction_codes[x : x + 5]
-                    for x in range(0, len(self.transaction_codes), 5)
-                ]
-                for code in self.transaction_codes:
-                    self.db.record(self.target, "cemt", code, "found")
-                for chunk in chunks:
-                    logger.info("\t\t%s", chunk)
             else:
                 logger.error("Unexpected Screen")
                 sys.exit()
+
+    def _record_cemt_transactions(self):
+        chunks = [
+            self.transaction_codes[x : x + 5]
+            for x in range(0, len(self.transaction_codes), 5)
+        ]
+        for code in self.transaction_codes:
+            self.db.record(self.target, "cemt", code, "found")
+        for chunk in chunks:
+            logger.info("\t\t%s", chunk)

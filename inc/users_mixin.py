@@ -1,4 +1,7 @@
 import logging
+import sys
+
+from py3270 import WaitError
 
 logger = logging.getLogger(__name__)
 
@@ -7,6 +10,16 @@ class UsersMixin:
     """Department and user-account scraping methods."""
 
     def get_department(self):
+        try:
+            self._scrape_departments()
+        except WaitError:
+            logger.error("Screen stayed blank: stopping, keeping what was found")
+            sys.exit(1)
+        finally:
+            # Whatever ends the scrape, record what it collected.
+            self.return_user_info_results()
+
+    def _scrape_departments(self):
         launch_transaction = self.dept_config.get("launch_transaction", "DEPT")
         submenu_option = self.dept_config.get("submenu_option", "1")
         not_found_string = self.dept_config.get(
@@ -52,8 +65,6 @@ class UsersMixin:
                         )
                         self.search_user_info()
                         i += 1
-
-        self.return_user_info_results()
 
     def search_user_info(self):
         s = self.dept_screen_config
