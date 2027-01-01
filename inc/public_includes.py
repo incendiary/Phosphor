@@ -380,15 +380,6 @@ def make_excel_workbook(user_list_dict, env_list_dict):
     return wb
 
 
-def search_for_previous_application_code(ws, application_code):
-    for row in range(1, ws.max_row + 1):
-        value = ws.cell(row=row, column=1).value
-        if value is not None and str(value).lower() == application_code.lower():
-            return row
-
-    return None
-
-
 def search_for_user_column(ws, user):
     for cell in ws[2]:
         if cell.column > 1 and cell.value == user:
@@ -399,28 +390,30 @@ def search_for_user_column(ws, user):
 
 
 def process_mq_results_into_excel(
-    wb, user, enviroment, response_type, application_code
+    wb, rows, user, enviroment, response_type, application_code
 ):
+    """Add one result. rows remembers where codes and users already are."""
     ws = wb[enviroment]
 
-    user_column = search_for_user_column(ws, user)
+    # openpyxl scans every cell for ws[2], max_row, max_column and append(), so
+    # none of them may run once per result or a large export never finishes.
+    if (enviroment, user) not in rows:
+        rows[enviroment, user] = search_for_user_column(ws, user)
+    user_column = rows[enviroment, user]
 
     if not user_column:
         logger.error("No user column found for %s, cannot write result", user)
         sys.exit()
 
-    pre_existing_application_code = search_for_previous_application_code(
-        ws, application_code
-    )
-
-    if pre_existing_application_code is None:
-        ws.append({"A": application_code, user_column: response_type})
+    sheet_rows = rows.setdefault(enviroment, {})
+    row = sheet_rows.get(application_code.lower())
+    if row is None:
+        # Two heading rows come first.
+        row = sheet_rows[application_code.lower()] = len(sheet_rows) + 3
         # The code comes from a queue: store it as text, or a leading "=" would
         # make the spreadsheet run it as a formula.
-        ws.cell(row=ws.max_row, column=1).data_type = "s"
-    else:
-        ws.cell(
-            column=user_column, row=pre_existing_application_code, value=response_type
-        )
+        ws.cell(row=row, column=1, value=application_code).data_type = "s"
+
+    ws.cell(row=row, column=user_column, value=response_type)
 
     return wb

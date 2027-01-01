@@ -425,6 +425,7 @@ def export_excel(args, user_list_dict, env_list_dict, app_list_dict):
     connection = mq_connect(args.mq)
     channel = connection.channel()
     total = 0
+    rows = {}
 
     for user_dict in user_list_dict:
         for env_dictionary in env_list_dict:
@@ -433,6 +434,7 @@ def export_excel(args, user_list_dict, env_list_dict, app_list_dict):
                 for code in read_queue(channel, prefix + app_dict["type"]):
                     process_mq_results_into_excel(
                         wb,
+                        rows,
                         user_dict["user"],
                         env_dictionary["name"],
                         app_dict["type"],

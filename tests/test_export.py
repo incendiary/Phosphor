@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from openpyxl import load_workbook
+from openpyxl.worksheet.worksheet import Worksheet
 
 import phosphor
 from inc.mq_includes import que_dec
@@ -132,6 +133,46 @@ class TestExcelExport(ExportTest):
         cells = [sheet.cell(row=row, column=1) for row in range(3, sheet.max_row + 1)]
         self.assertEqual([c.value for c in cells], codes)
         self.assertEqual({c.data_type for c in cells}, {"s"})
+
+    def test_adding_results_does_not_rescan_the_sheet(self):
+        # Count the openpyxl calls: one that grows with the square of the
+        # results makes a full queue take many minutes.
+        codes = [b"%03d" % n for n in range(300)]
+        broker = FakeBroker(uid1_env1_app_auth=codes, uid2_env1_app_auth=codes)
+        calls = []
+
+        def counted(real):
+            def wrapper(*args, **kwargs):
+                calls.append(1)
+                return real(*args, **kwargs)
+
+            return wrapper
+
+        with patch.object(Worksheet, "cell", counted(Worksheet.cell)):
+            for name in ("max_row", "max_column"):
+                real = getattr(Worksheet, name).fget
+                patcher = patch.object(Worksheet, name, property(counted(real)))
+                patcher.start()
+                self.addCleanup(patcher.stop)
+            self.assertFalse(self.excel(broker))
+        self.assertLess(len(calls), 10 * 600)
+        self.assertEqual(len(self.rows()), 302)
+        self.assertEqual(self.rows()[-1][:3], ["299", "app_auth", "app_auth"])
+
+    def test_codes_differing_only_in_capitals_share_a_row(self):
+        broker = FakeBroker(uid1_env1_app_auth=[b"abc"], uid2_env1_app_auth=[b"ABC"])
+        self.excel(broker)
+        self.assertEqual(
+            self.rows()[2:], [["abc", "app_auth", "app_auth", None, None, None]]
+        )
+
+    def test_an_account_with_no_name_does_not_hide_later_users(self):
+        with open("config.xml") as f:
+            config = f.read().replace("<user>uid2</user>", "<user></user>")
+        with open("config.xml", "w") as f:
+            f.write(config)
+        self.assertFalse(self.excel(FakeBroker(uid3_env1_app_auth=[b"abc"])))
+        self.assertEqual(self.rows()[2][:4], ["abc", None, None, "app_auth"])
 
     def test_users_share_a_row_and_every_user_is_written(self):
         broker = FakeBroker(

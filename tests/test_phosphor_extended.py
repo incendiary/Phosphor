@@ -253,47 +253,5 @@ class TestFindCemtTransactions(unittest.TestCase):
         self.assertEqual(len(self.mf.transaction_codes), 2)
 
 
-# ---------------------------------------------------------------------------
-# search_for_previous_application_code (off-by-one regression)
-# ---------------------------------------------------------------------------
-
-
-class TestSearchForPreviousAppCode(unittest.TestCase):
-    def test_finds_entry_in_last_row(self):
-        from openpyxl import Workbook
-
-        from inc.public_includes import search_for_previous_application_code
-
-        wb = Workbook()
-        ws = wb.active
-        ws.cell(row=1, column=1, value="abc")
-        ws.cell(row=2, column=1, value="def")  # last row
-        # max_row is 2; before fix range(1,2) would skip row 2
-        result = search_for_previous_application_code(ws, "def")
-        self.assertEqual(result, 2)
-
-    def test_returns_none_when_not_found(self):
-        from openpyxl import Workbook
-
-        from inc.public_includes import search_for_previous_application_code
-
-        wb = Workbook()
-        ws = wb.active
-        ws.cell(row=1, column=1, value="abc")
-        result = search_for_previous_application_code(ws, "zzz")
-        self.assertIsNone(result)
-
-    def test_finds_entry_in_first_row(self):
-        from openpyxl import Workbook
-
-        from inc.public_includes import search_for_previous_application_code
-
-        wb = Workbook()
-        ws = wb.active
-        ws.cell(row=1, column=1, value="abc")
-        result = search_for_previous_application_code(ws, "abc")
-        self.assertEqual(result, 1)
-
-
 if __name__ == "__main__":
     unittest.main()
