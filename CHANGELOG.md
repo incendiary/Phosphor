@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.2
+
+### Fixes
+
+- `-app`, `-ba`, `-cics` and `-users` exit non-zero when they stop on an unknown
+  screen, and `-ct` does on an unexpected one. They previously exited 0, so a
+  script could not tell the stop from a finished run. Results and queues are
+  handled as before.
+
 ## 4.0.1
 
 ### Changed behaviour

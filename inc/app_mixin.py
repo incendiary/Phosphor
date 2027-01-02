@@ -219,3 +219,6 @@ class AppMixin:
 
         self.channel.close()
         connection.close()
+        # The other way out of the loop, auth in a secondary environment, is expected.
+        if "unknown" in self.application_response:
+            sys.exit(1)
