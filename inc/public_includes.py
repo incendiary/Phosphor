@@ -367,10 +367,6 @@ def make_excel_sheets(wb, user_list_dict, env_name):
     return wb
 
 
-def save_excel_workbook(wb, fn="Example.xlsx"):
-    wb.save(fn)
-
-
 def make_excel_workbook(user_list_dict, env_list_dict):
     wb = Workbook()
 
@@ -415,5 +411,3 @@ def process_mq_results_into_excel(
         ws.cell(row=row, column=1, value=application_code).data_type = "s"
 
     ws.cell(row=row, column=user_column, value=response_type)
-
-    return wb

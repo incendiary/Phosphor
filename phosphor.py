@@ -29,7 +29,6 @@ from inc.public_includes import (
     make_excel_workbook,
     process_mq_results_into_excel,
     read_xml,
-    save_excel_workbook,
     set_creds,
 )
 from inc.users_mixin import UsersMixin
@@ -192,7 +191,6 @@ class MainFrame(AuthMixin, CicsMixin, AppMixin, UsersMixin, CemtMixin, PasswordM
         except Exception as error:
             logger.error("Could not connect to %s: %s", self.target, error)
             sys.exit(1)
-        return True
 
     # -------------------------------------------------------------------------
     # Configuration setters
@@ -316,8 +314,7 @@ def _run_target(
         return
 
     def _connect_and_login(with_app_sleep=False):
-        if not target.connect_to_zos():
-            return False
+        target.connect_to_zos()
         logger.info("Connected to %s", target_addr)
         target.wait_for_field_and_screenshot()
         target.vtam_login()
@@ -329,7 +326,6 @@ def _run_target(
         target.login_to_app()
         if with_app_sleep:
             time.sleep(args.sleep)
-        return True
 
     if args.bulk_auth:
         target.set_bulk_app_mode_true()
@@ -345,54 +341,54 @@ def _run_target(
         target.set_overtype(overtype_list_dict)
 
     if args.logmein:
-        if _connect_and_login(with_app_sleep=True):
-            while True:
-                time.sleep(1)
+        _connect_and_login(with_app_sleep=True)
+        while True:
+            time.sleep(1)
 
     if args.check_cics:
         cics_list_dict = read_xml(args.config, "cics")
-        if _connect_and_login():
-            target.save_screen_normal()
-            target.get_to_cics(cics_list_dict)
-            logger.info("Should be in CICS")
-            time.sleep(1)
-            target.check_cics_transactions()
-            target.terminate()
+        _connect_and_login()
+        target.save_screen_normal()
+        target.get_to_cics(cics_list_dict)
+        logger.info("Should be in CICS")
+        time.sleep(1)
+        target.check_cics_transactions()
+        target.terminate()
 
     if args.check_user:
-        if target.connect_to_zos():
-            target.add_username_field_location(
-                read_xml(args.config, "username_login_field_location")
-            )
-            target.add_username_responses(read_xml(args.config, "username_response"))
-            logger.info("Connected to %s", target_addr)
-            target.check_login()
-            target.terminate()
+        target.connect_to_zos()
+        target.add_username_field_location(
+            read_xml(args.config, "username_login_field_location")
+        )
+        target.add_username_responses(read_xml(args.config, "username_response"))
+        logger.info("Connected to %s", target_addr)
+        target.check_login()
+        target.terminate()
 
     if args.check_app or args.bulk_auth:
-        if _connect_and_login(with_app_sleep=True):
-            logger.debug("Environment: %s", target.environment)
-            target.save_screen_normal()
-            time.sleep(args.sleep)
-            logger.info("Should be in App")
-            target.check_application(app_list_dict)
-            target.terminate()
+        _connect_and_login(with_app_sleep=True)
+        logger.debug("Environment: %s", target.environment)
+        target.save_screen_normal()
+        time.sleep(args.sleep)
+        logger.info("Should be in App")
+        target.check_application(app_list_dict)
+        target.terminate()
 
     if args.department:
-        if _connect_and_login(with_app_sleep=True):
-            logger.debug("Environment: %s", target.environment)
-            target.save_screen_normal()
-            time.sleep(args.sleep)
-            logger.info("Should be in App")
-            target.get_department()
+        _connect_and_login(with_app_sleep=True)
+        logger.debug("Environment: %s", target.environment)
+        target.save_screen_normal()
+        time.sleep(args.sleep)
+        logger.info("Should be in App")
+        target.get_department()
 
     if args.cemt_trans:
         cics_list_dict = read_xml(args.config, "cics")
-        if _connect_and_login():
-            target.save_screen_normal()
-            target.get_to_cics(cics_list_dict)
-            logger.info("Should be in CICS")
-            target.get_cemt_transactions()
+        _connect_and_login()
+        target.save_screen_normal()
+        target.get_to_cics(cics_list_dict)
+        logger.info("Should be in CICS")
+        target.get_cemt_transactions()
 
 
 def _write_new_file(path, write):
@@ -459,7 +455,7 @@ def export_excel(args, user_list_dict, env_list_dict, app_list_dict):
     if not total:
         sys.exit("[!] No results queued, nothing written")
 
-    _write_new_file(path, lambda f: save_excel_workbook(wb, f))
+    _write_new_file(path, wb.save)
     channel.basic_ack(delivery_tag=0, multiple=True)
     connection.close()
     logger.info("Wrote %d results to %s", total, path)

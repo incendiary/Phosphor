@@ -5,9 +5,12 @@
 import logging
 import sys
 
-import pika
-
-from inc.mq_includes import decode_entry, mq_connect, que_dec
+from inc.mq_includes import (
+    decode_entry,
+    mq_basic_publish,
+    mq_connect,
+    que_dec,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -132,11 +135,10 @@ class AuthMixin:
                     self.username_to_check,
                     self.username_response,
                 )
-                self.channel.basic_publish(
-                    exchange="",
+                mq_basic_publish(
+                    self.channel,
                     routing_key=self.username_response,
                     body=self.username_to_check,
-                    properties=pika.BasicProperties(delivery_mode=2),
                 )
                 # Acknowledge last: if anything above fails, the entry stays queued.
                 self.channel.basic_ack(method_frame.delivery_tag)
