@@ -50,7 +50,7 @@ class CemtMixin:
                 self.find_cemt_transactions_on_screen()
             else:
                 logger.error("Unexpected Screen")
-                sys.exit()
+                sys.exit(1)
 
     def _record_cemt_transactions(self):
         chunks = [

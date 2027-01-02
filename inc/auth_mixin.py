@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import logging
+import sys
 
 import pika
 
@@ -154,3 +155,5 @@ class AuthMixin:
 
         self.channel.close()
         connection.close()
+        # Only an unknown response ends the loop.
+        sys.exit(1)

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import logging
+import sys
 import time
 
 from inc.mq_includes import (
@@ -149,3 +150,5 @@ class CicsMixin:
 
         self.channel.close()
         connection.close()
+        # Only an unknown response ends the loop.
+        sys.exit(1)

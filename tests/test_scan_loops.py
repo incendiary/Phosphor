@@ -139,12 +139,66 @@ class LoopTest(unittest.TestCase):
         channel.basic_publish.assert_not_called()
         channel.basic_ack.assert_not_called()
 
+    def assert_stops_non_zero(self, module, call, body, response):
+        connection = queue_of([body, body])
+        with patch(module + ".mq_connect", return_value=connection):
+            with patch("time.sleep"):
+                with self.assertRaises(SystemExit) as caught:
+                    call()
+        self.assertEqual(caught.exception.code, 1)
+        self.assertEqual(self.responses(), [response])
+        channel = connection.channel.return_value
+        self.assertEqual(self.published(channel), [body.decode()])
+        channel.basic_ack.assert_called_once()
+        channel.close.assert_called_once()
+        connection.close.assert_called_once()
+        self.mf.em.terminate.assert_called_once()
+
+    def test_unknown_app_response_stops_non_zero(self):
+        self.mf.em.string_found.return_value = False
+        self.assert_stops_non_zero(
+            "inc.app_mixin",
+            lambda: self.mf.check_application([SIGNATURE]),
+            b"abc",
+            "app_unknown",
+        )
+
+    def test_unknown_cics_response_stops_non_zero(self):
+        self.mf.cics_list_dict = [
+            dict(SIGNATURE, type="cics_auth", eypos="1", expos="1")
+        ]
+        cases = (("cics_unknown", False), ("cics_unknown_weird", True))
+        for response, signature_seen in cases:
+            with self.subTest(response):
+                self.mf.db.reset_mock()
+                self.mf.em.reset_mock()
+                self.mf.em.string_found.return_value = signature_seen
+                self.mf.em.string_get.return_value = "zzzz"
+                self.assert_stops_non_zero(
+                    "inc.cics_mixin",
+                    self.mf.check_cics_transactions,
+                    b"abcd",
+                    response,
+                )
+
+    def test_unknown_user_response_stops_non_zero(self):
+        self.mf.em.string_get.return_value = "something else"
+        self.assert_stops_non_zero(
+            "inc.auth_mixin", self.mf.check_login, b"uid1", "user_unknown"
+        )
+
+    def test_unexpected_cemt_screen_stops_non_zero(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.mf.get_cemt_transactions()
+        self.assertEqual(caught.exception.code, 1)
+
     def test_blank_screen_is_recorded_as_unknown(self):
         self.mf.em.screen_get.side_effect = WaitError("screen stayed blank")
         connection = queue_of([b"abc"])
         with patch("inc.app_mixin.mq_connect", return_value=connection):
-            with patch("time.sleep"):
+            with patch("time.sleep"), self.assertRaises(SystemExit) as caught:
                 self.mf.check_application([SIGNATURE])
+        self.assertEqual(caught.exception.code, 1)
         self.assertEqual(self.responses(), ["app_unknown"])
         connection.channel.return_value.basic_ack.assert_called_once()
 
